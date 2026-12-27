@@ -98,11 +98,11 @@ def main():
     for name, split in METHODS.items():
         full, half, intact, context, coverage, size, lengths = [], [], [], [], {}, 0, []
         for book in BOOKS:
-            chunks = [(n, flat(c)) for n, part in enumerate(parts[book], 1) for c in split(part)]
-            texts = [c for _, c in chunks]
-            matrix = embed(texts, "passage")
-            size += len(texts)
-            lengths += map(len, texts)
+            chunks = [(n, c) for n, part in enumerate(parts[book], 1) for c in split(part)]
+            matrix = embed([c for _, c in chunks], "passage")  # 운영처럼 줄바꿈을 남긴 원문 조각을 임베딩
+            size += len(chunks)
+            lengths += (len(c) for _, c in chunks)
+            texts = [flat(c) for _, c in chunks]  # 정답 판정에만 공백을 정리
             for q, vector in zip(questions, vectors):
                 if q["book"] != book:
                     continue

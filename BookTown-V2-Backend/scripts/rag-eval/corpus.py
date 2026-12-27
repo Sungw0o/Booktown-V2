@@ -17,7 +17,9 @@ def load_raw(book_id: str, cache: Path) -> str:
     path = cache / f"pg{book_id}.txt"
     if not path.exists():
         cache.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(f"https://www.gutenberg.org/cache/epub/{book_id}/pg{book_id}.txt", path)
+        partial = path.with_suffix(".part")  # 중간에 끊긴 파일이 캐시로 남지 않게 한다
+        urllib.request.urlretrieve(f"https://www.gutenberg.org/cache/epub/{book_id}/pg{book_id}.txt", partial)
+        partial.replace(path)
     return path.read_text(encoding="utf-8-sig")
 
 

@@ -1,7 +1,7 @@
 {
  "현재: 1000자, 겹침 100": {
   "chunks": 527,
-  "mean_chunk_chars": 968,
+  "mean_chunk_chars": 971,
   "mean_context_chars": 4868,
   "answer_intact": 56,
   "hit5": 29,
@@ -99,7 +99,7 @@
  },
  "비교: 1000자, 겹침 없음": {
   "chunks": 482,
-  "mean_chunk_chars": 956,
+  "mean_chunk_chars": 959,
   "mean_context_chars": 4936,
   "answer_intact": 48,
   "hit5": 25,
@@ -196,7 +196,7 @@
  },
  "후보: 1000자, 겹침 200": {
   "chunks": 589,
-  "mean_chunk_chars": 971,
+  "mean_chunk_chars": 974,
   "mean_context_chars": 4897,
   "answer_intact": 59,
   "hit5": 25,
@@ -292,7 +292,7 @@
  },
  "후보: 문단·문장 경계": {
   "chunks": 563,
-  "mean_chunk_chars": 817,
+  "mean_chunk_chars": 820,
   "mean_context_chars": 4301,
   "answer_intact": 54,
   "hit5": 25,
