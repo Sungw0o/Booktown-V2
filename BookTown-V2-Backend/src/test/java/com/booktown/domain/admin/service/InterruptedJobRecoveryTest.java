@@ -40,7 +40,9 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.support.GenericApplicationContext;
 
+import java.time.Duration;
 import java.util.UUID;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -139,6 +141,8 @@ class InterruptedJobRecoveryTest {
 
     private void restart() {
         app.close();
+        // 복구 기준 시각은 초 단위로 잘린다. 실제 재시작은 몇 초 걸리지만 테스트는 1초 안에 끝날 수 있어 다음 초까지 기다린다.
+        LockSupport.parkNanos(Duration.ofMillis(1100).toNanos());
         app = startApp("none");
     }
 
