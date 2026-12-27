@@ -4,6 +4,7 @@ import org.springframework.ai.chroma.vectorstore.ChromaApi;
 import org.springframework.ai.vectorstore.chroma.autoconfigure.ChromaConnectionDetails;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -14,6 +15,7 @@ import java.time.Duration;
 
 /** ChromaDB는 요약 품질을 돕는 선택 의존성이므로, 장애가 앱 시작이나 요약 Job을 막지 않게 한다. */
 @Configuration
+@ConditionalOnProperty(name = "spring.ai.vectorstore.type", havingValue = "chroma", matchIfMissing = true)
 public class ChromaConfig {
 
     private static final String VECTOR_STORE_BEAN = "vectorStore";
