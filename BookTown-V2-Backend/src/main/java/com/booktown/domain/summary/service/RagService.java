@@ -7,6 +7,7 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 @Slf4j
+@Lazy
 @Service
 @RequiredArgsConstructor
 public class RagService {
@@ -32,6 +34,8 @@ public class RagService {
             List<String> chunks = chunkText(chapter.getContent());
             for (int i = 0; i < chunks.size(); i++) {
                 documents.add(new Document(
+                        // 같은 책을 다시 색인하면 새 조각을 쌓지 않고 덮어쓰도록 ID를 고정한다.
+                        "%d-%d-%d".formatted(bookId, chapter.getId(), i),
                         chunks.get(i),
                         Map.of(
                                 BOOK_ID_KEY, bookId.toString(),

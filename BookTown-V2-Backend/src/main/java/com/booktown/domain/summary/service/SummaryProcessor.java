@@ -105,12 +105,12 @@ public class SummaryProcessor {
     }
 
     private String buildRagContextIfAvailable(Long bookId, List<Chapter> chapters) {
-        RagService ragService = ragServiceProvider.getIfAvailable();
-        if (ragService == null) {
-            return "";
-        }
-
         try {
+            RagService ragService = ragServiceProvider.getIfAvailable();
+            if (ragService == null) {
+                return "";
+            }
+
             ragService.indexChapters(bookId, chapters);
             String context = ragService.retrieveContext(bookId, "이 작품의 핵심 줄거리, 주요 인물, 주제 의식");
             if (!context.isBlank()) {
