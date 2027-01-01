@@ -20,6 +20,8 @@
 | 내 역할 | 백엔드. V2에서는 백엔드·프론트엔드·배포를 혼자 다시 만들었습니다. |
 | 기술 스택 | Java 21, Spring Boot 4.0.6, Spring AI(OpenAI), MySQL·MongoDB·Redis·ChromaDB, React 19, Docker Compose, GitHub Actions, AWS EC2·S3·CloudFront |
 
+> 배포 주소(`booktown.shop`)는 현재 접속할 수 없습니다. 아래 구성도는 배포했을 때의 구조이며, 직접 실행하려면 [Local Development](#️-local-development)를 참고해 주세요.
+
 ## 내가 맡은 일
 
 **팀 프로젝트 (2025.03–06)**
@@ -55,6 +57,14 @@
 - **원인**: Redis 7.4에 32개 동시 요청을 보내는 통합 테스트에서 1건 성공, 31건 거절을 확인했습니다. Lua 스크립트가 토큰이 다르면 바로 키를 지웠습니다.
 - **해결**: 교체 직전 토큰을 15초 동안 함께 저장하고, 그 안에 온 이전 토큰에는 현재 토큰을 돌려주게 했습니다. ([RefreshTokenService](BookTown-V2-Backend/src/main/java/com/booktown/domain/auth/service/RefreshTokenService.java))
 - **결과**: 같은 테스트에서 교체 1건, 같은 토큰 반환 31건, 실패 0건으로 끝났습니다. ([테스트 기록](BookTown-V2-Backend/docs/REDIS_REFRESH_TOKEN_CONCURRENCY_TEST.md), [a31c7ec](https://github.com/Sungw0o/Booktown-V2/commit/a31c7ec))
+
+### 4. 다시 요약할수록 검색 결과가 중복되던 RAG
+
+- **문제**: 같은 책을 다시 요약하면 벡터 저장소에 같은 조각이 쌓여, 검색 결과 상위 5개에 중복이 섞였습니다.
+- **원인**: 색인할 때마다 조각에 새 ID를 붙였습니다. ChromaDB 1.0.12에 같은 내용을 두 번 색인하자 상위 5개 중 서로 다른 조각은 3개였습니다.
+- **해결**: ID를 책·챕터·순번으로 고정해 덮어쓰게 했습니다. ([RagService](BookTown-V2-Backend/src/main/java/com/booktown/domain/summary/service/RagService.java))
+- **결과**: 같은 조건에서 서로 다른 조각이 5개가 됐습니다. ([09a01d9](https://github.com/Sungw0o/Booktown-V2/commit/09a01d9))
+- **분할 방식은 유지**: 질문 60개로 4가지 방식을 비교했습니다. 현재 방식(1,000자, 100자 겹침)의 Hit@5는 로컬 임베딩 모델에 따라 35.0%와 48.3%로 가장 높았지만, 통계적으로 뚜렷한 차이가 아니어서 바꾸지 않았습니다. 운영 임베딩 모델과 요약 품질은 재지 않았습니다. ([평가 기록](BookTown-V2-Backend/docs/RAG_RETRIEVAL_EVALUATION.md))
 
 ## 💻 Tech Stacks
 
@@ -146,7 +156,7 @@ flowchart LR
     SYNC --> EC2["EC2 Deploy: compose pull · up (L300-303)"]
     EC2 --> READY{"Readiness 통과? (L305)"}
     READY -->|"Yes"| DONE["배포 완료"]
-    READY -->|"No"| ROLLBACK["이전 Image Reference로 Rollback (L315-323)"]
+    READY -->|"No"| ROLLBACK["직전 이미지 이름으로 재기동 (L315-323)"]
 
     PATH --> FLINT["Frontend Lint (L358)"]
     FLINT --> FTEST["Frontend Build (L360)"]
@@ -158,11 +168,11 @@ flowchart LR
 괄호 안 줄 번호는 모두 [.github/workflows/cicd.yml](.github/workflows/cicd.yml) 기준입니다. PR에서는 배포 없이 이미지 빌드만 확인합니다(L133).
 
 - 백엔드는 테스트와 정적 분석 단계를 거친 이미지만 GHCR에 푸시합니다.
-- EC2 배포 직전 현재 실행 이미지의 정확한 reference를 보존하고, readiness 실패 시 해당 이미지로 되돌리도록 구성했습니다.
+- EC2 배포 직전 실행 중인 이미지의 이름과 태그를 저장하고, readiness 실패 시 그 이름으로 다시 띄우도록 구성했습니다.
 - 프론트엔드는 장기 AWS Access Key 없이 GitHub OIDC로 인증해 S3에 동기화하고 CloudFront 캐시를 무효화합니다.
 - Compose와 Prometheus 설정, k6 스크립트도 워크플로에서 구문 검증합니다.
 
-> 자동 롤백 로직은 워크플로에 구현되어 있습니다. 의도적인 장애 주입과 실제 복원 로그를 이용한 런타임 검증은 아직 남아 있습니다.
+> **롤백의 한계**: 배포 태그가 `latest`라서 저장한 이름이 새 이미지를 가리킬 수 있습니다. 이전 버전으로 확실히 되돌리려면 커밋 SHA 태그나 이미지 digest를 써야 합니다. 실제 장애를 일으켜 복원을 확인한 기록도 아직 없습니다.
 
 ### Validation Status
 
@@ -173,11 +183,11 @@ flowchart LR
 | Frontend build/test | Vite/Vitest 기반 검증 |
 | Readiness | MySQL, Redis, MongoDB, ChromaDB 상태 확인 |
 | k6 | 스크립트 구문과 스모크 시나리오 구성, 성능 수치 추가 측정 필요 |
-| Rollback | 파이프라인 구현 완료, 장애 주입 기반 복원 증거 필요 |
+| Rollback | 재기동 단계 구현, `latest` 태그 문제 수정과 복원 검증 필요 |
 
 ## 핵심 흐름: AI 요약 Job의 트랜잭션 경계
 
-[문제를 고친 기록 1](#1-ai-응답을-기다리는-동안-db-커넥션을-붙잡던-요약-작업)의 구조입니다. DB 트랜잭션은 상태를 바꾸는 순간에만 열고, 외부 호출은 트랜잭션 밖에서 실행합니다.
+[문제를 고친 기록 1](#1-ai-응답을-기다리며-db-커넥션을-붙잡던-요약-작업)의 구조입니다. DB 트랜잭션은 상태를 바꾸는 순간에만 열고, 외부 호출은 트랜잭션 밖에서 실행합니다.
 
 ```mermaid
 sequenceDiagram
